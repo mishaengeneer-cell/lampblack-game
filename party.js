@@ -2,7 +2,7 @@
 const Party = (() => {
   const $ = id => document.getElementById(id), { TOOLS } = Table, CREW = { foe: 'The Purser', left: 'The Stoker', right: 'The Cook' }, SEATS = { 2: ['me', 'foe'], 3: ['me', 'left', 'right'], 4: ['me', 'left', 'foe', 'right'] };
   const LINES = ['It is charged', 'It is hollow', 'Truce?', 'Trust me', 'You are lying', 'Get the leader'], WAIT = 60000;
-  let ctx, active = false, life = 0, main = null, net = null, host = false, code = '', opts, wins = {}, st = null, my = 0, waiting = null, step = null, offs = [], done, bubbles = {}, talkSeen = {}, auto = false, notice = '';
+  let ctx, active = false, life = 0, main = null, net = null, host = false, code = '', opts, wins = {}, st = null, my = 0, waiting = null, step = null, offs = [], done, bubbles = {}, talkSeen = {}, auto = false, notice = '', invite = (/^#([A-Z]{5})$/i.exec(location.hash) || [])[1]?.toUpperCase() || '';
   const el = (tag, o = {}, ...kids) => { const e = document.createElement(tag); for (const k in o) k in e ? e[k] = o[k] : e.setAttribute(k, o[k]); e.append(...kids.filter(k => k != null)); return e; };
   const clean = (x, n) => String(x ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, n), low = k => TOOLS[k].name.toLowerCase();
   const say = t => { $('say').textContent = t; }, wait = ms => Scene.wait(ms);
@@ -17,15 +17,16 @@ const Party = (() => {
     const n = el('input', { id: 'nick', value: nick, maxLength: 16, autocomplete: 'off', oninput: e => setNick(e.target.value) }), c = el('input', { id: 'code', maxLength: 5, placeholder: 'Code', autocomplete: 'off', spellcheck: false });
     const online = el('div', { id: 'online' });
     panel(el('h2', {}, 'Shared table'), el('p', {}, 'Two to four sit down, and the last one with a lit lamp wins. The crew take any empty seats.'), notice && el('p', { className: 'note', role: 'status' }, notice), el('label', {}, 'Your name', n),
-      el('div', { className: 'row' }, go('Play with the crew', () => { host = true; net = null; code = ''; opts = { ...Table.DEFAULTS, ...opts }; setup(); }, 'go'), go('Back', leave)), online);
+      invite && el('div', { className: 'row' }, go(`Join table ${invite}`, () => join(invite), 'go')),
+      el('div', { className: 'row' }, go('Play with the crew', () => { host = true; net = null; code = ''; opts = { ...Table.DEFAULTS, ...opts }; setup(); }, invite ? '' : 'go'), go('Back', leave)), online);
     const paint = () => {
       if (!online.isConnected) return;
       if (main === undefined) { online.replaceChildren(el('p', { className: 'note' }, 'Looking for other divers…')); return; }
-      if (!main) { online.replaceChildren(el('p', { className: 'note' }, 'Online tables work when this page is open on claude.ai and you are signed in.')); return; }
+      if (!main) { online.replaceChildren(el('p', { className: 'note' }, 'Online tables can\'t be reached from here right now.')); return; }
       const open = main.peers().filter(p => !p.sameTab && /^[A-Z]{5}$/.test(pres(p).table?.code || ''));
       const kept = c.value; online.replaceChildren(el('h3', {}, 'Online'), el('div', { className: 'row' }, go('Open a table', openTable), c, go('Join by code', () => join(c.value.toUpperCase().trim()))),
         ...open.map(p => el('div', { className: 'line' }, el('span', {}, `${clean(p.presence.table.name, 16) || 'Diver'}'s table`), go('Join', () => join(p.presence.table.code)))),
-        ...(open.length ? [] : [el('p', { className: 'note' }, 'No open tables right now. Everyone needs access to this page to join.')])); c.value = kept;
+        ...(open.length ? [] : [el('p', { className: 'note' }, main.direct ? 'Open a table and send your friends its link. No account needed. Players connect directly, so their computers can see each other\'s network address.' : 'No open tables right now. Everyone needs access to this page to join.')])); c.value = kept;
     };
     paint(); if (main) offs.push(main.onPeers(paint)); else { const l = life; main = undefined; paint(); Table.connect().then(r => { if (l !== life) return; main = r; paint(); if (r) offs.push(r.onPeers(paint)); }); }
   }
@@ -37,10 +38,15 @@ const Party = (() => {
   function setup(result) {
     if (result !== undefined) setup.result = result; const ps = people(), sel = (id, label, from, to, key) => el('label', {}, label, el('select', { id, onchange: e => { opts[key] = +e.target.value; setup(); } }, ...Array.from({ length: to - from + 1 }, (_, i) => el('option', { value: from + i, selected: from + i === opts[key] }, String(from + i)))));
     if (net) net.presence({ lobby: { code, who: ps.map(p => [p.name, !!p.bot, wins[winKey(p)] || 0]), lamps: opts.lamps, tools: opts.tools, caps: opts.caps, result: setup.result || '' } });
-    panel(el('h2', {}, setup.result || (net ? `Table ${code}` : 'With the crew')), net && el('p', {}, `Others can pick your table from the list, or type ${code}.`), seatList(ps.map(p => [p.name, !!p.bot, wins[winKey(p)] || 0])),
+    panel(el('h2', {}, setup.result || (net ? `Table ${code}` : 'With the crew')), net && (main.direct ? share() : el('p', {}, `Others can pick your table from the list, or type ${code}.`)), seatList(ps.map(p => [p.name, !!p.bot, wins[winKey(p)] || 0])),
       el('div', { className: 'grid' }, sel('o-seats', 'Seats', 2, 4, 'seats'), sel('o-lamps', 'Lamps each', 1, 6, 'lamps'), sel('o-tools', 'Tools per load', 0, 4, 'tools'), sel('o-caps', 'Largest load', 3, 8, 'caps')),
       el('h3', {}, 'Tools in play'), el('div', { className: 'row picks' }, ...Object.keys(TOOLS).map(k => el('button', { id: 'k-' + k, title: `${TOOLS[k].name}. ${TOOLS[k].does}`, 'aria-pressed': !opts.ban.includes(k), 'aria-label': TOOLS[k].name, onclick: () => { opts.ban = opts.ban.includes(k) ? opts.ban.filter(x => x !== k) : [...opts.ban, k]; setup(); } }, el('img', { src: ctx.icons()[k], alt: '' })))),
       el('div', { className: 'row' }, go(setup.result ? 'Deal again' : 'Start', () => hostGame(people()), 'go'), go('Leave', quit)));
+  }
+  function share() {
+    const url = `${location.origin}${location.pathname}#${code}`, box = el('input', { id: 'link', value: url, readOnly: true, onfocus: e => e.target.select() });
+    const copy = el('button', { id: 'copy', onclick: async () => { try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; } catch { box.focus(); box.select(); copy.textContent = 'Press Ctrl+C'; } } }, 'Copy link');
+    return el('div', { id: 'share' }, el('label', {}, 'Send this link to your friends, and keep this tab open', box), copy);
   }
   const seatList = l => el('ul', { className: 'seats' }, ...l.slice(0, 4).map(([n, bot, w]) => el('li', {}, el('span', {}, clean(n, 16)), el('span', { className: 'note' }, (bot ? 'crew' : 'player') + (w ? `, ${Number(w) || 0} won` : '')))));
   async function openTable() {
@@ -48,10 +54,14 @@ const Party = (() => {
     if (!await enter()) return; if (l !== life) return; await net.presence({ host: true, name: nick, at: Date.now() }); main.presence({ table: { code, name: nick } });
     offs.push(net.onPeers(() => { if (!active || !net) return; if (!$('lobby').hidden) { const sig = JSON.stringify(people()); if (sig !== setup.sig) { setup.sig = sig; setup(); } } hear(); })); setup.sig = ''; setup();
   }
-  async function enter() { try { clearSubs(); net = await main.join('t-' + code.toLowerCase()); return true; } catch { net = null; notice = 'That table could not be reached. Try again.'; door(); return false; } }
+  async function enter() {
+    const l = life; clearSubs(); if (main.direct) panel(el('h2', {}, `Table ${code}`), el('p', { role: 'status' }, 'Connecting…'), el('div', { className: 'row' }, go('Cancel', quit)));
+    try { const r = await main.join('t-' + code.toLowerCase(), host); if (l !== life) { r.leave(); return false; } net = r; return true; }
+    catch { if (l !== life) return false; net = null; notice = host ? 'The table could not be opened. Check your connection and try again.' : `Table ${code} could not be reached. Check the code, and that the host still has the game open.`; door(); notice = ''; return false; }
+  }
   async function join(c) {
     if (!/^[A-Z]{5}$/.test(c)) { notice = 'A table code is five letters.'; return door(); }
-    code = c; host = false; if (!await enter()) return; notice = ''; await net.presence({ name: nick, at: Date.now() }); let boss = null, seen = -1, queue = [], busy = false; const l = life; setup.result = '';
+    code = c; host = false; if (!await enter()) return; notice = invite = ''; await net.presence({ name: nick, at: Date.now() }); let boss = null, seen = -1, queue = [], busy = false; const l = life; setup.result = '';
     const lost = () => { if (l !== life) return; notice = 'The table has closed.'; quit(); };
     setTimeout(() => { if (l === life && !boss) { notice = `Nobody is keeping table ${code}.`; quit(); } }, 6000);
     const waitRoom = o => panel(el('h2', {}, clean(o?.result, 60) || `Table ${code}`), el('p', {}, o ? 'Waiting for the host to start.' : 'Sitting down…'), o && Array.isArray(o.who) && seatList(o.who), o && el('p', { className: 'note' }, `${lampsN(Number(o.lamps))} each,${Number(o.tools)} tools a load, up to ${Number(o.caps)} capsules.`), el('div', { className: 'row' }, go('Leave', quit)));
@@ -155,6 +165,6 @@ const Party = (() => {
   function drop() { life++; clearSubs(); if (net) { net.leave().catch(() => { }); net = null; } if (main) main.presence({ table: null }).catch(() => { }); st = null; waiting = null; step = null; who = []; talkSeen = {}; setup.result = ''; setup.sig = ''; $('tags').replaceChildren(); $('tray').hidden = true; $('where').textContent = ''; $('fire').hidden = false; $('pfire').hidden = true; $('talk').hidden = true; Scene.seat(null); Scene.setLamps({ me: { lamps: 3, max: 3 }, foe: { lamps: 3, max: 3 } }); }
   function quit() { drop(); wins = {}; door(); notice = ''; }
   function leave() { drop(); $('lobby').hidden = true; active = false; done(); }
-  const api = { auto: false, get active() { return active; }, get state() { return st; }, get waiting() { return !!waiting; }, tool, ui, run(c) { ctx = c; active = true; notice = ''; return new Promise(r => { done = r; door(); }); } };
+  const api = { auto: false, invited: () => !!invite, get active() { return active; }, get state() { return st; }, get waiting() { return !!waiting; }, tool, ui, run(c) { ctx = c; active = true; notice = ''; return new Promise(r => { done = r; door(); }); } };
   return api;
 })();

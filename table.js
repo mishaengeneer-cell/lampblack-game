@@ -96,15 +96,7 @@ const Table = (() => {
 
   // ---- connection. Everyone here publishes their own state; the host's state is the game.
   let main;
-  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  function connect() { return main = main || (window.claude?.use ? window.claude.use('room').catch(() => null) : Promise.resolve(local ? tabs('main') : null)); }
-  // On a local server, browser tabs stand in for players.
-  function tabs(name) {
-    const me = tabs.id = tabs.id || Math.random().toString(36).slice(2, 12), ch = new BroadcastChannel('lampblack-' + name), all = new Map(), subs = new Set(), mk = (peer, presence) => ({ peer, presence, sameTab: peer === me, seen: Date.now() });
-    all.set(me, mk(me, {})); const tell = left => subs.forEach(f => f({ peers: [...all.values()], left: left || [] })), send = () => ch.postMessage({ peer: me, presence: all.get(me).presence });
-    ch.onmessage = ({ data: d }) => { if (d.bye) { const p = all.get(d.peer); all.delete(d.peer); tell(p ? [p] : []); return; } const fresh = !all.has(d.peer); all.set(d.peer, mk(d.peer, d.presence)); if (fresh) send(); tell(); };
-    addEventListener('pagehide', () => ch.postMessage({ peer: me, bye: true })); send();
-    return { presence: async p => { const o = { ...all.get(me).presence, ...p }; for (const k in o) if (o[k] === null) delete o[k]; all.set(me, mk(me, JSON.parse(JSON.stringify(o)))); send(); tell(); }, peers: () => [...all.values()], onPeers: f => { subs.add(f); queueMicrotask(tell); return () => subs.delete(f); }, join: async n => tabs(n), leave: async () => { ch.postMessage({ peer: me, bye: true }); ch.close(); subs.clear(); } };
-  }
+  // Inside claude.ai the page has rooms. Anywhere else, browsers connect to each other.
+  function connect() { return main = main || (window.claude?.use ? window.claude.use('room').catch(() => null) : Promise.resolve(Direct.lobby())); }
   return { TOOLS, SLOTS, COST, DEFAULTS, start, load, odds, fire, use, buy, usable, loot, canBuy, legal, think, alive, others, leader, view, connect };
 })();

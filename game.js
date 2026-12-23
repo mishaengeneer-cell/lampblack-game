@@ -168,7 +168,9 @@
     }
   }
 
+  const party = () => Party.run({ icons: () => icons, tally: () => tally });
   async function menu() {
+    if (Party.invited()) { $('card').hidden = true; Scene.reset(); Scene.setLamps({ me: { lamps: 3, max: 3 }, foe: { lamps: 3, max: 3 } }); await party(); }
     for (; ;) {
       s = null; $('where').textContent = ''; Scene.reset(); Scene.setLamps({ me: { lamps: 3, max: 3 }, foe: { lamps: 3, max: 3 } });
       const c = [];
@@ -177,7 +179,7 @@
       if (save.beaten) c.push(['The long dive', 'deep']);
       c.push(['Shared table', 'party']);
       const pick = await card('Lampblack', 'You share a diving bell with the Purser, a brass suit worked by one small fish. Between you stands a storm jar, loaded with charged and hollow capsules in an order nobody knows. Keep your lamps lit longer than it does.' + (save.best ? ` Best haul: ${save.best.toLocaleString('en')} pearls.` : ''), c);
-      if (pick === 'party') await Party.run({ icons: () => icons, tally: () => tally }); else if (pick === 'deep') await long(); else await story(pick === 'on' ? save.dive : 0);
+      if (pick === 'party') await party(); else if (pick === 'deep') await long(); else await story(pick === 'on' ? save.dive : 0);
     }
   }
 
