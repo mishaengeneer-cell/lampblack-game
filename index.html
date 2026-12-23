@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lampblack</title>
+<meta name="claude:search" content="A 3D game of chance and nerve in a diving bell on the sea floor, alone or at an online table for two to four. You and the Purser, a brass diving suit worked by a small fish, take turns discharging a storm jar loaded with charged and hollow capsules in a hidden order. Play three dives, then stake your haul to double it, or bluff other players at a shared table. Richly lit, detailed look with worn brass, oil lamps, glass and moving water. A turn-based bluffing and probability game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--sea:#0b2b2b;--deep:#061817;--plum:#4d2033;--coral:#ff6a4d;--bone:#f6e6cd;--dim:#b9cbbd;--brass:#d9a05c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--bone);font:500 17px/1.4 "Alegreya Sans",Candara,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+h1,h2{font:400 clamp(34px,7vw,52px)/1.05 Rye,Rockwell,serif;margin:0;text-wrap:balance}
+p{margin:0;max-width:58ch}
+button{font:700 17px/1.15 "Alegreya Sans",Candara,sans-serif;color:var(--bone);background:#17403f;border:0;border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;box-shadow:inset 0 -3px #0005}
+button:hover:not(:disabled){background:#225654}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--bone);outline-offset:2px}
+[hidden]{display:none!important}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#bar{position:absolute;inset:0 0 auto;display:flex;gap:8px;align-items:center;padding:10px 16px;flex-wrap:wrap}
+#where{margin-right:auto;text-shadow:0 1px 3px #000,0 0 14px #000;font:400 19px/1.1 Rye,Rockwell,serif}
+#bar button{font-size:15px;background:#0b2b2bd9;padding:6px 12px}
+#say{font-size:20px;font-weight:700;line-height:1.3;min-height:1.3em;max-width:none;text-align:center}
+#tray{position:relative;background:linear-gradient(#5b2840,#35131f);border-top:3px solid var(--brass);box-shadow:0 -1px 0 #3a220c,inset 0 2px 0 #3a220c,inset 0 18px 30px -18px #000a;padding:12px max(16px,calc(50vw - 560px)) 14px;display:grid;gap:10px}
+#fire{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#fire button{min-height:52px;font-size:19px}
+#atfoe{background:linear-gradient(#ff8b6c,#ec5236);color:#2b0a05}#atfoe:hover:not(:disabled){background:linear-gradient(#ff9d82,#f66548)}
+#atme{background:linear-gradient(#2a6966,#163f3e)}#atme:hover:not(:disabled){background:linear-gradient(#35807c,#1d5250)}
+#tools{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;align-items:center}
+#tools button{background:#2a0d18;display:flex;align-items:center;gap:10px;box-shadow:inset 0 0 0 1px #d9a05c66,0 2px 6px #0006}#tools button:has(img){padding:4px 14px 4px 4px}#tools img{width:56px;height:56px;border-radius:3px}
+#tools button:hover:not(:disabled){background:#4a1c2e;box-shadow:inset 0 0 0 1px var(--brass),0 4px 10px #0008}
+#pearls{background:var(--bone)!important;color:#30121f}
+#hint{font-size:15px;color:#f0d3cd;max-width:none;min-height:2.8em}
+#card{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,#061817f2 0 34%,#06181700 78%);padding:60px max(24px,6vw) 24px;overflow:auto}
+#card>div{max-width:470px;display:grid;gap:16px;margin-block:auto}
+#card .row{display:flex;flex-wrap:wrap;gap:10px}
+#card .go{background:var(--coral);color:#2b0a05;min-height:50px;padding-inline:22px;font-size:19px}#card .go:hover{background:#ff8469}
+#lobby{position:absolute;inset:0;z-index:2;background:linear-gradient(90deg,#061817f5 0 46%,#06181733 90%);overflow:auto;padding:64px max(24px,6vw) 24px;display:flex}
+#lobbybox{max-width:560px;width:100%;margin-block:auto;display:grid;gap:14px}#lobby h2{font-size:clamp(28px,5vw,40px);overflow-wrap:anywhere}#lobby h3{margin:4px 0 0;font-size:18px}
+#lobby .row,#ladder{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#lobby .go{background:var(--coral);color:#2b0a05;min-height:50px;padding-inline:22px}
+#lobby label{display:grid;gap:4px;font-weight:700}#lobby .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}#online{display:grid;gap:10px}
+input,select{font:500 17px/1.2 "Alegreya Sans",Candara,sans-serif;color:var(--bone);background:#0c2f2f;border:1px solid #d9a05c88;border-radius:4px;min-height:44px;padding:8px 10px;width:100%}#nick{max-width:260px}#code{width:110px;text-transform:uppercase}
+.note{color:var(--dim);font-size:15px}.line,.seats li{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #d9a05c55;padding:6px 0}.seats{list-style:none;margin:0;padding:0}
+.picks button{padding:3px;background:#2a0d18;border-radius:4px}.picks img{width:44px;height:44px;display:block;border-radius:3px}.picks [aria-pressed=false]{opacity:.35;outline:2px dashed #ff8469;outline-offset:-3px}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}.tag{position:absolute;left:0;top:0;display:grid;justify-items:center;text-align:center;font-size:15px;line-height:1.2;background:#061817d0;border-radius:4px;padding:5px 11px;max-width:190px}.tag.on{background:var(--coral);color:#2b0a05}.tag.out{opacity:.55}
+.tag q{background:var(--bone);color:#30121f;font-weight:700;border-radius:4px;padding:5px 9px;margin:0 -4px 5px;overflow-wrap:anywhere}.tag.mine{left:50%;top:auto;bottom:8px;transform:translateX(-50%);background:none}
+#pfire{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}#pfire button{min-height:50px}#pfire .self{background:linear-gradient(#2a6966,#163f3e)}#pfire .hit{background:linear-gradient(#ff8b6c,#ec5236);color:#2b0a05}
+#talk{display:flex;gap:8px;align-items:center}#lines{display:flex;gap:6px;overflow-x:auto;flex:1}#lines button{flex:none;font-size:15px}#talkform{display:flex;gap:6px;flex:0 1 260px}
+#ladder span{padding:4px 10px;border-radius:4px;background:#0c2f2f;font-weight:700}#ladder .now{background:var(--bone);color:#30121f}#ladder .next{background:var(--coral);color:#2b0a05}
+dialog{border:0;border-radius:6px;background:var(--sea);color:var(--bone);width:min(720px,calc(100% - 32px));max-height:86%;padding:24px;overflow:auto}
+dialog::backdrop{background:#020b0bd0}
+dialog h2{font-size:32px}dialog h3{margin:18px 0 6px;font-size:19px}
+dialog ul{margin:0;padding-left:20px}dialog li{margin:4px 0}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px 24px;margin:0}
+dt{font-weight:700;color:#ffc39a}dd{margin:0}
+@media(max-width:600px){#lobby{background:#061817ee}#lobby .grid{grid-template-columns:1fr 1fr}#pfire{grid-template-columns:1fr 1fr}#talk{flex-wrap:wrap}#lines{flex:1 0 100%}#talkform{flex:1}.tag{font-size:13px;padding:4px 7px;max-width:120px}#card{background:#061817d9}#tools button{font-size:15px;gap:6px}#tools button:has(img){padding-right:9px}#tools img{width:40px;height:40px}#say{font-size:17px;min-height:2.6em}#hint{min-height:4.2em}}
+@media(max-height:560px){#tools img{width:36px;height:36px}#hint{display:none}#tray{gap:6px;padding-block:8px}#fire button{min-height:44px}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="Inside a diving bell: a brass diving suit sits across a round table with a storm jar in the middle"></canvas>
+  <div id="bar"><span id="where"></span>
+    <button id="tally" aria-pressed="false">Show tally</button><button id="mute" aria-pressed="false">Mute</button><button id="help">Rules</button></div>
+  <div id="tags"></div>
+  <section id="lobby" hidden aria-label="Shared table"><div id="lobbybox"></div></section>
+  <section id="card"><div>
+    <h1 id="title">Lampblack</h1>
+    <p id="text">You share a diving bell with the Purser, a brass suit worked by one small fish. Between you stands a storm jar, loaded with charged and hollow capsules in an order nobody knows. Keep your lamps lit longer than it does.</p>
+    <div id="ladder" hidden></div>
+    <div class="row" id="choices"><p>Lowering the bell…</p></div>
+  </div></section>
+</main>
+<section id="tray" hidden aria-label="Your side of the table">
+  <p id="say" role="status" aria-live="polite"></p>
+  <div id="fire"><button id="atme">Turn it on yourself</button><button id="atfoe">Turn it on the Purser</button></div>
+  <div id="pfire" hidden></div>
+  <div id="tools"></div>
+  <div id="talk" hidden><div id="lines"></div><form id="talkform"><input id="talktext" maxlength="80" aria-label="Say something" placeholder="Say something" autocomplete="off"><button>Say</button></form></div>
+  <p id="hint"></p>
+</section>
+<dialog id="rules" aria-labelledby="rt">
+  <h2 id="rt">How to play</h2>
+  <h3>On your turn</h3>
+  <ul>
+    <li>You see how many charged and hollow capsules go into the jar, but not their order.</li>
+    <li>Turn the horn on the Purser: a charge puts out one of its lamps. Either way, your turn ends.</li>
+    <li>Turn it on yourself: a hollow earns you a pearl and another turn. A charge puts out one of your lamps and ends your turn.</li>
+    <li>Use as many tools as you like before you fire. You can hold six. Two pearls buy a random tool, once the dive has tools.</li>
+    <li>An empty jar is refilled. Whoever has fewer lamps goes first, and you go first on a tie.</li>
+    <li>The Purser plays by the same rules. In the shallows it mostly guesses. Deeper down, it counts.</li>
+  </ul>
+  <h3>Staking your haul</h3>
+  <p>Win three tables and you bring up a haul of pearls, larger if you are quick and keep your lamps. Surface with it, or stake all of it on three more tables to double it. Lose one and the whole haul is gone.</p>
+  <h3>The shared table</h3>
+  <ul>
+    <li>Two to four players, and the crew fill empty seats. The last one with a lit lamp wins.</li>
+    <li>Turn the horn on anyone. A hollow on yourself still gives you another turn. Otherwise play moves on.</li>
+    <li>Hitting the one player who leads on lamps earns a pearl.</li>
+    <li>When someone listens to a capsule, only they learn what it is. They can tell the table the truth, or not.</li>
+    <li>Online, a move takes at most a minute. After that the crew play it for you.</li>
+    <li>The host's computer deals the capsules, so play with people you trust.</li>
+  </ul>
+  <h3>Tools</h3><dl id="toollist"></dl>
+  <h3>Keys</h3><p>S turns the horn on yourself, P on the Purser. 1 to 6 use a tool, and B buys one.</p>
+  <p style="margin-top:18px"><button id="shut">Back to the table</button></p>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="rules.js"></script>
+<script src="sound.js"></script>
+<script src="art.js"></script>
+<script src="scene.js"></script>
+<script src="table.js"></script>
+<script src="party.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
